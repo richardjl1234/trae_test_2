@@ -9,7 +9,7 @@
 
 services:
   payroll-local:
-    container_name: payroll-local
+    container_name: payroll-local-trae-test
     build:
       context: .
       dockerfile: Dockerfile
