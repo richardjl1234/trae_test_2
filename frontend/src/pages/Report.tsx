@@ -353,7 +353,7 @@ const Report: React.FC = () => {
                   <Option key="all" value="all">所有工人</Option>
                   {workers.map(worker => (
                     <Option key={worker.worker_code} value={worker.worker_code}>
-                      {worker.full_name} ({worker.worker_code})
+                      {worker.name} ({worker.worker_code})
                     </Option>
                   ))}
                 </Select>
