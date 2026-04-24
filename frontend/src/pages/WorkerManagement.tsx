@@ -42,7 +42,7 @@ const WorkerManagement: React.FC = () => {
     setCurrentWorker(worker);
     form.setFieldsValue({
       worker_code: worker.worker_code,
-      name: worker.full_name
+      name: worker.name
     });
     setIsModalVisible(true);
   };
@@ -104,8 +104,8 @@ const WorkerManagement: React.FC = () => {
     },
     {
       title: '姓名',
-      dataIndex: 'full_name',
-      key: 'full_name',
+      dataIndex: 'name',
+      key: 'name',
     },
     {
       title: '创建时间',
@@ -162,7 +162,7 @@ const WorkerManagement: React.FC = () => {
             <Input placeholder="工号" disabled={isEditMode} />
           </Form.Item>
           <Form.Item
-            name="full_name"
+            name="name"
             label="姓名"
             rules={[{ required: true, message: '请输入姓名!' }]}
           >

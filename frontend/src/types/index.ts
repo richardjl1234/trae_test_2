@@ -16,10 +16,10 @@ export interface User {
 export interface Worker {
   id: number;
   worker_code: string;
-  full_name: string;
-  department: string;
-  position: string;
-  status: 'active' | 'inactive';
+  name: string;
+  department?: string;
+  position?: string;
+  status?: 'active' | 'inactive';
   created_at?: string;
   updated_at?: string;
 }
