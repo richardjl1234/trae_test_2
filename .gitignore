@@ -1,0 +1,60 @@
+﻿# Dependencies
+node_modules/
+*.log
+
+# Build outputs
+dist/
+build/
+*.pyc
+**/__pycache__/
+
+# Virtual environments
+**/venv/
+env/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+.marscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Docker deployment files (env_docker.sh contains secrets - keep outside repo)
+env_docker.sh
+
+# Database files
+*.db
+payroll.db
+
+# Test files
+/test/development/screenshots/
+/test/development/debug/
+/test/development/node_modules/
+/test/development/test_report_*.txt
+/test/development/.service_pids
+
+# Backup directories
+scripts/backup/
+backend/scripts/backup_tests/
+
+# Debug logs
+backend/backend_debug_*.log
+
+ngrok.exe
+
+cloudbaserc.json
+ssl/**
+
+logs/**
+
+
+*.png

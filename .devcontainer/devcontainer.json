@@ -1,0 +1,27 @@
+{
+  "name": "Payroll System",
+  "dockerFile": "../Dockerfile",
+  "forwardPorts": [8000],
+  "postCreateCommand": "pip install -r backend/requirements.txt && npm install --prefix frontend",
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "lts"
+    },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.10"
+    }
+  },
+  "containerEnv": {
+    "PYTHONPATH": "/workspace"
+    // DATABASE_URL: 通过 ~/shared/jianglei/payroll/env_cloud.sh 环境变量文件配置
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "dbaeumer.vscode-eslint",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  }
+}
