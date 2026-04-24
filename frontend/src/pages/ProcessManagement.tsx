@@ -1,86 +1,81 @@
 import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, message, Typography, Space } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
-import { workerAPI } from '../services/api';
+import { processAPI } from '../services/api';
+import { Process, ProcessFormValues } from '../types';
 
 const { Title } = Typography;
 
-const WorkerManagement = () => {
-  const [workers, setWorkers] = useState([]);
+const ProcessManagement: React.FC = () => {
+  const [processes, setProcesses] = useState<Process[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [currentWorker, setCurrentWorker] = useState(null);
-  const [form] = Form.useForm();
+  const [currentProcess, setCurrentProcess] = useState<Process | null>(null);
+  const [form] = Form.useForm<ProcessFormValues>();
 
-  // 获取工人列表
-  const fetchWorkers = async () => {
+  const fetchProcesses = async () => {
     try {
       setLoading(true);
-      const data = await workerAPI.getWorkers();
-      setWorkers(data);
+      const data = await processAPI.getProcesses();
+      setProcesses(Array.isArray(data) ? data : (data as any).items || []);
     } catch (error) {
-      message.error('获取工人列表失败');
+      message.error('获取工序列表失败');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchWorkers();
+    fetchProcesses();
   }, []);
 
-  // 显示添加工人模态框
   const showAddModal = () => {
     setIsEditMode(false);
-    setCurrentWorker(null);
+    setCurrentProcess(null);
     form.resetFields();
     setIsModalVisible(true);
   };
 
-  // 显示编辑工人模态框
-  const showEditModal = (worker) => {
+  const showEditModal = (process: Process) => {
     setIsEditMode(true);
-    setCurrentWorker(worker);
+    setCurrentProcess(process);
     form.setFieldsValue({
-      worker_code: worker.worker_code,
-      name: worker.name
+      process_code: process.process_code,
+      name: process.name,
+      description: process.description
     });
     setIsModalVisible(true);
   };
 
-  // 关闭模态框
   const handleCancel = () => {
     setIsModalVisible(false);
   };
 
-  // 提交表单
-  const handleSubmit = async (values) => {
+  const handleSubmit = async (values: ProcessFormValues) => {
     try {
-      if (isEditMode) {
-        // 编辑工人
-        await workerAPI.updateWorker(currentWorker.worker_code, values);
-        message.success('工人更新成功');
+      if (isEditMode && currentProcess) {
+        await processAPI.updateProcess(currentProcess.process_code, values);
+        message.success('工序更新成功');
       } else {
-        // 添加工人
-        await workerAPI.createWorker(values);
-        message.success('工人添加成功');
+        await processAPI.createProcess(values);
+        message.success('工序添加成功');
       }
       setIsModalVisible(false);
-      fetchWorkers();
+      fetchProcesses();
     } catch (error) {
-      message.error(isEditMode ? '工人更新失败' : '工人添加失败');
+      message.error(isEditMode ? '工序更新失败' : '工序添加失败');
     }
   };
 
-  // 删除工人
-  const handleDelete = async (workerCode) => {
+  const handleDelete = async (processCode: string) => {
     Modal.confirm({
-      title: '确认删除工人',
+      title: '确认删除工序',
       content: (
         <div>
-          <p>删除工人将同时删除以下相关数据：</p>
+          <p>删除工序将同时删除以下相关数据：</p>
           <ul>
+            <li>所有相关的定额记录</li>
             <li>所有相关的工资记录</li>
           </ul>
           <p style={{ color: '#ff4d4f', fontWeight: 'bold' }}>
@@ -93,43 +88,47 @@ const WorkerManagement = () => {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await workerAPI.deleteWorker(workerCode);
-          message.success('工人删除成功');
-          fetchWorkers();
+          await processAPI.deleteProcess(processCode);
+          message.success('工序删除成功');
+          fetchProcesses();
         } catch (error) {
-          message.error('工人删除失败');
+          message.error('工序删除失败');
         }
       },
     });
   };
 
-  // 表格列配置
   const columns = [
     {
-      title: '工号',
-      dataIndex: 'worker_code',
-      key: 'worker_code',
+      title: '工序编码',
+      dataIndex: 'process_code',
+      key: 'process_code',
     },
     {
-      title: '姓名',
+      title: '工序名称',
       dataIndex: 'name',
       key: 'name',
+    },
+    {
+      title: '工序描述',
+      dataIndex: 'description',
+      key: 'description',
     },
     {
       title: '创建时间',
       dataIndex: 'created_at',
       key: 'created_at',
-      render: (date) => new Date(date).toLocaleString(),
+      render: (date: string) => new Date(date).toLocaleString(),
     },
     {
       title: '操作',
       key: 'action',
-      render: (_, record) => (
+      render: (_: unknown, record: Process) => (
         <Space size="middle">
           <Button type="primary" icon={<EditOutlined />} onClick={() => showEditModal(record)} size="small">
             编辑
           </Button>
-          <Button danger icon={<DeleteOutlined />} onClick={() => handleDelete(record.worker_code)} size="small">
+          <Button danger icon={<DeleteOutlined />} onClick={() => handleDelete(record.process_code)} size="small">
             删除
           </Button>
         </Space>
@@ -139,21 +138,20 @@ const WorkerManagement = () => {
 
   return (
     <div>
-      <Title level={2}>工人管理</Title>
+      <Title level={2}>工序管理</Title>
       <Button type="primary" icon={<PlusOutlined />} onClick={showAddModal} style={{ marginBottom: 16 }}>
-        添加工人
+        添加工序
       </Button>
       <Table
         columns={columns}
-        dataSource={workers}
-        rowKey="worker_code"
+        dataSource={processes}
+        rowKey="process_code"
         loading={loading}
         pagination={{ pageSize: 10 }}
       />
 
-      {/* 添加/编辑工人模态框 */}
       <Modal
-        title={isEditMode ? '编辑工人' : '添加工人'}
+        title={isEditMode ? '编辑工序' : '添加工序'}
         open={isModalVisible}
         onCancel={handleCancel}
         footer={null}
@@ -164,18 +162,24 @@ const WorkerManagement = () => {
           onFinish={handleSubmit}
         >
           <Form.Item
-            name="worker_code"
-            label="工号"
-            rules={[{ required: true, message: '请输入工号!' }]}
+            name="process_code"
+            label="工序编码"
+            rules={[{ required: true, message: '请输入工序编码!' }]}
           >
-            <Input placeholder="工号" disabled={isEditMode} />
+            <Input placeholder="工序编码" disabled={isEditMode} />
           </Form.Item>
           <Form.Item
             name="name"
-            label="姓名"
-            rules={[{ required: true, message: '请输入姓名!' }]}
+            label="工序名称"
+            rules={[{ required: true, message: '请输入工序名称!' }]}
           >
-            <Input placeholder="姓名" />
+            <Input placeholder="工序名称" />
+          </Form.Item>
+          <Form.Item
+            name="description"
+            label="工序描述"
+          >
+            <Input.TextArea placeholder="工序描述" rows={4} />
           </Form.Item>
           <Form.Item>
             <Space style={{ width: '100%', justifyContent: 'flex-end' }}>
@@ -191,4 +195,4 @@ const WorkerManagement = () => {
   );
 };
 
-export default WorkerManagement;
+export default ProcessManagement;

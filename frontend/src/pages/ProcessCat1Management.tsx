@@ -7,7 +7,6 @@ import {
   Input, 
   message, 
   Space, 
-  Popconfirm,
   Card,
   Typography 
 } from 'antd';
@@ -16,22 +15,22 @@ import {
   EditOutlined, 
   DeleteOutlined 
 } from '@ant-design/icons';
-import { processCat2API } from '../services/api';
+import { processCat1API } from '../services/api';
+import { ProcessCat1, ProcessCat1FormValues } from '../types';
 
 const { Title } = Typography;
 
-const ProcessCat2Management = () => {
-  const [data, setData] = useState([]);
+const ProcessCat1Management: React.FC = () => {
+  const [data, setData] = useState<ProcessCat1[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingRecord, setEditingRecord] = useState(null);
-  const [form] = Form.useForm();
+  const [editingRecord, setEditingRecord] = useState<ProcessCat1 | null>(null);
+  const [form] = Form.useForm<ProcessCat1FormValues>();
 
-  // 获取数据
   const fetchData = async () => {
     try {
       setLoading(true);
-      const response = await processCat2API.getProcessCat2List();
+      const response = await processCat1API.getProcessCat1List();
       setData(response);
     } catch (error) {
       message.error('获取数据失败');
@@ -44,14 +43,13 @@ const ProcessCat2Management = () => {
     fetchData();
   }, []);
 
-  // 处理表单提交
-  const handleSubmit = async (values) => {
+  const handleSubmit = async (values: ProcessCat1FormValues) => {
     try {
       if (editingRecord) {
-        await processCat2API.updateProcessCat2(editingRecord.cat2_code, values);
+        await processCat1API.updateProcessCat1(editingRecord.cat1_code, values);
         message.success('更新成功');
       } else {
-        await processCat2API.createProcessCat2(values);
+        await processCat1API.createProcessCat1(values);
         message.success('创建成功');
       }
       setModalVisible(false);
@@ -59,12 +57,11 @@ const ProcessCat2Management = () => {
       setEditingRecord(null);
       fetchData();
     } catch (error) {
-      message.error(error.response?.data?.detail || '操作失败');
+      message.error((error as any).response?.data?.detail || '操作失败');
     }
   };
 
-  // 编辑记录
-  const handleEdit = (record) => {
+  const handleEdit = (record: ProcessCat1) => {
     setEditingRecord(record);
     form.setFieldsValue({
       name: record.name,
@@ -73,16 +70,15 @@ const ProcessCat2Management = () => {
     setModalVisible(true);
   };
 
-  // 删除记录
-  const handleDelete = async (cat2Code) => {
+  const handleDelete = async (cat1Code: string) => {
     Modal.confirm({
-      title: '确认删除工序类别',
+      title: '确认删除工段类别',
       content: (
         <div>
-          <p>删除工序类别将同时删除以下相关数据：</p>
+          <p>删除工段类别将同时删除以下相关数据：</p>
           <ul>
             <li>所有相关的定额记录</li>
-            <li>所有相关的工作记录</li>
+            <li>所有相关的工资记录</li>
           </ul>
           <p style={{ color: '#ff4d4f', fontWeight: 'bold' }}>
             此操作不可恢复，确定要继续吗？
@@ -94,7 +90,7 @@ const ProcessCat2Management = () => {
       cancelText: '取消',
       onOk: async () => {
         try {
-          await processCat2API.deleteProcessCat2(cat2Code);
+          await processCat1API.deleteProcessCat1(cat1Code);
           message.success('删除成功');
           fetchData();
         } catch (error) {
@@ -104,14 +100,12 @@ const ProcessCat2Management = () => {
     });
   };
 
-  // 打开新建模态框
   const showModal = () => {
     setEditingRecord(null);
     form.resetFields();
     setModalVisible(true);
   };
 
-  // 关闭模态框
   const handleCancel = () => {
     setModalVisible(false);
     setEditingRecord(null);
@@ -120,13 +114,13 @@ const ProcessCat2Management = () => {
 
   const columns = [
     {
-      title: '工序类别编码',
-      dataIndex: 'cat2_code',
-      key: 'cat2_code',
+      title: '工段类别编码',
+      dataIndex: 'cat1_code',
+      key: 'cat1_code',
       width: 120,
     },
     {
-      title: '工序类别名称',
+      title: '工段类别名称',
       dataIndex: 'name',
       key: 'name',
     },
@@ -141,13 +135,13 @@ const ProcessCat2Management = () => {
       dataIndex: 'created_at',
       key: 'created_at',
       width: 180,
-      render: (text) => new Date(text).toLocaleString(),
+      render: (text: string) => new Date(text).toLocaleString(),
     },
     {
       title: '操作',
       key: 'action',
       width: 150,
-      render: (_, record) => (
+      render: (_: unknown, record: ProcessCat1) => (
         <Space size="middle">
           <Button 
             type="link" 
@@ -160,7 +154,7 @@ const ProcessCat2Management = () => {
             type="link" 
             danger 
             icon={<DeleteOutlined />}
-            onClick={() => handleDelete(record.cat2_code)}
+            onClick={() => handleDelete(record.cat1_code)}
           >
             删除
           </Button>
@@ -173,7 +167,7 @@ const ProcessCat2Management = () => {
     <div>
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-          <Title level={3}>工序类别管理</Title>
+          <Title level={3}>工段类别管理</Title>
           <Button type="primary" icon={<PlusOutlined />} onClick={showModal}>
             新增类别
           </Button>
@@ -182,19 +176,19 @@ const ProcessCat2Management = () => {
         <Table
           columns={columns}
           dataSource={data}
-          rowKey="cat2_code"
+          rowKey="cat1_code"
           loading={loading}
           pagination={{
             pageSize: 10,
             showSizeChanger: true,
             showQuickJumper: true,
-            showTotal: (total) => `共 ${total} 条记录`,
+            showTotal: (total: number) => `共 ${total} 条记录`,
           }}
         />
       </Card>
 
       <Modal
-        title={editingRecord ? '编辑工序类别' : '新增工序类别'}
+        title={editingRecord ? '编辑工段类别' : '新增工段类别'}
         open={modalVisible}
         onCancel={handleCancel}
         footer={null}
@@ -207,26 +201,26 @@ const ProcessCat2Management = () => {
         >
           {!editingRecord && (
             <Form.Item
-              label="工序类别编码"
-              name="cat2_code"
+              label="工段类别编码"
+              name="cat1_code"
               rules={[
-                { required: true, message: '请输入工序类别编码' },
-                { min: 1, max: 4, message: '工序类别编码长度应为1-4个字符' }
+                { required: true, message: '请输入工段类别编码' },
+                { min: 1, max: 4, message: '工段类别编码长度应为1-4个字符' }
               ]}
             >
-              <Input placeholder="请输入工序类别编码" />
+              <Input placeholder="请输入工段类别编码" />
             </Form.Item>
           )}
           
           <Form.Item
-              label="工序类别名称"
+            label="工段类别名称"
             name="name"
             rules={[
-              { required: true, message: '请输入工序类别名称' },
-              { min: 1, max: 50, message: '工序类别名称长度应为1-50个字符' }
+              { required: true, message: '请输入工段类别名称' },
+              { min: 1, max: 50, message: '工段类别名称长度应为1-50个字符' }
             ]}
           >
-            <Input placeholder="请输入工序类别名称" />
+            <Input placeholder="请输入工段类别名称" />
           </Form.Item>
           
           <Form.Item
@@ -254,4 +248,4 @@ const ProcessCat2Management = () => {
   );
 };
 
-export default ProcessCat2Management;
+export default ProcessCat1Management;
