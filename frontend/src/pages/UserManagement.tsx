@@ -2,19 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, Select, message, Typography, Space } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { userAPI } from '../services/api';
+import { User, PaginatedResponse, UserFormValues } from '../types';
 
 const { Title } = Typography;
 const { Option } = Select;
 
-const UserManagement = () => {
-  const [users, setUsers] = useState([]);
+const UserManagement: React.FC = () => {
+  const [users, setUsers] = useState<PaginatedResponse<User> | User[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [currentUser, setCurrentUser] = useState(null);
-  const [form] = Form.useForm();
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [form] = Form.useForm<UserFormValues>();
 
-  // 获取用户列表
   const fetchUsers = async () => {
     try {
       setLoading(true);
@@ -25,7 +25,7 @@ const UserManagement = () => {
       console.log('设置users状态成功');
     } catch (error) {
       console.error('获取用户列表失败:', error);
-      console.error('错误详情:', error.response);
+      console.error('错误详情:', (error as any).response);
       message.error('获取用户列表失败');
     } finally {
       setLoading(false);
@@ -36,7 +36,6 @@ const UserManagement = () => {
     fetchUsers();
   }, []);
 
-  // 显示添加用户模态框
   const showAddModal = () => {
     setIsEditMode(false);
     setCurrentUser(null);
@@ -44,8 +43,7 @@ const UserManagement = () => {
     setIsModalVisible(true);
   };
 
-  // 显示编辑用户模态框
-  const showEditModal = (user) => {
+  const showEditModal = (user: User) => {
     setIsEditMode(true);
     setCurrentUser(user);
     form.setFieldsValue({
@@ -58,31 +56,24 @@ const UserManagement = () => {
     setIsModalVisible(true);
   };
 
-  // 关闭模态框
   const handleCancel = () => {
     setIsModalVisible(false);
   };
 
-  // 提交表单
-  const handleSubmit = async (values) => {
+  const handleSubmit = async (values: UserFormValues) => {
     try {
-      // 准备提交数据，移除不必要的字段
-      const submitData = { ...values };
+      const submitData: any = { ...values };
       
-      // 删除确认密码字段，后端不需要
       delete submitData.confirmPassword;
       
-      // 如果是编辑模式且密码为空，则不传递密码字段
       if (isEditMode && !submitData.password) {
         delete submitData.password;
       }
       
-      if (isEditMode) {
-        // 编辑用户
+      if (isEditMode && currentUser) {
         await userAPI.updateUser(currentUser.id, submitData);
         message.success('用户更新成功');
       } else {
-        // 添加用户
         await userAPI.createUser(submitData);
         message.success('用户添加成功');
       }
@@ -93,8 +84,7 @@ const UserManagement = () => {
     }
   };
 
-  // 删除用户
-  const handleDelete = async (userId) => {
+  const handleDelete = async (userId: number) => {
     Modal.confirm({
       title: '确认删除用户',
       content: (
@@ -124,7 +114,6 @@ const UserManagement = () => {
     });
   };
 
-  // 表格列配置
   const columns = [
     {
       title: '用户名',
@@ -136,17 +125,29 @@ const UserManagement = () => {
       dataIndex: 'name',
       key: 'name',
     },
-    { title: '角色', dataIndex: 'role', key: 'role', render: (role) => { switch(role) { case 'admin': return '管理员'; case 'statistician': return '统计员'; case 'report': return '报表用户'; default: return role; } }, },
+    { 
+      title: '角色', 
+      dataIndex: 'role', 
+      key: 'role', 
+      render: (role: string) => { 
+        switch(role) { 
+          case 'admin': return '管理员'; 
+          case 'statistician': return '统计员'; 
+          case 'report': return '报表用户'; 
+          default: return role; 
+        } 
+      }, 
+    },
     {
       title: '创建时间',
       dataIndex: 'created_at',
       key: 'created_at',
-      render: (date) => new Date(date).toLocaleString(),
+      render: (date: string) => new Date(date).toLocaleString(),
     },
     {
       title: '操作',
       key: 'action',
-      render: (_, record) => (
+      render: (_: unknown, record: User) => (
         <Space size="middle">
           <Button type="primary" icon={<EditOutlined />} onClick={() => showEditModal(record)} size="small">
             编辑
@@ -167,13 +168,12 @@ const UserManagement = () => {
       </Button>
       <Table
         columns={columns}
-        dataSource={users}
+        dataSource={Array.isArray(users) ? users : (users as PaginatedResponse<User>).items || []}
         rowKey="id"
         loading={loading}
         pagination={{ pageSize: 10 }}
       />
 
-      {/* 添加/编辑用户模态框 */}
       <Modal
         title={isEditMode ? '编辑用户' : '添加用户'}
         open={isModalVisible}

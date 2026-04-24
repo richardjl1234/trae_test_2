@@ -13,11 +13,12 @@ import {
   SnippetsOutlined
 } from '@ant-design/icons';
 import { statsAPI } from '../services/api';
+import { Statistics } from '../types';
 
 const { Title } = Typography;
 
-const Home = () => {
-  const [statistics, setStatistics] = useState({
+const Home: React.FC = () => {
+  const [statistics, setStatistics] = useState<Statistics>({
     user_count: 0,
     worker_count: 0,
     process_cat1_count: 0,
@@ -28,11 +29,9 @@ const Home = () => {
     quota_nonfixed_count: 0,
     salary_record_count: 0,
     work_record_nonfixed_count: 0,
-    report_count: 0
   });
   const [loading, setLoading] = useState(true);
 
-  // 获取统计数据
   const fetchStatistics = async () => {
     try {
       setLoading(true);
@@ -168,7 +167,7 @@ const Home = () => {
             <Card hoverable>
               <Statistic
                 title="报表统计"
-                value={statistics.report_count || 0}
+                value={0}
                 prefix={<FileTextOutlined />}
                 valueStyle={{ color: '#8c8c8c' }}
               />

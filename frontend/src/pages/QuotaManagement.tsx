@@ -2,30 +2,44 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Table, Button, Select, Typography, Space, message, Spin, Card } from 'antd';
 import { RightOutlined, LeftOutlined, ImportOutlined } from '@ant-design/icons';
 import { quotaAPI, processCat1API } from '../services/api';
+import { QuotaFilterCombination, QuotaMatrixResponse, QuotaMatrixColumn, CascadeOption } from '../types';
 
 const { Title, Text } = Typography;
-const { Option } = Select;
 
-const QuotaManagement = () => {
-  // 状态定义
-  const [filterCombinations, setFilterCombinations] = useState([]);
+interface PriceInfo {
+  price: number;
+  id: number;
+}
+
+interface MatrixDataRow {
+  key: string;
+  model_code: string;
+  model_name: string;
+  model_display: string;
+  [key: string]: string | PriceInfo | undefined;
+}
+
+interface CascadeOptionWithLabel extends CascadeOption {
+  label: string;
+}
+
+const QuotaManagement: React.FC = () => {
+  const [filterCombinations, setFilterCombinations] = useState<QuotaFilterCombination[]>([]);
   const [currentCombinationIndex, setCurrentCombinationIndex] = useState(0);
-  const [matrixDataByDate, setMatrixDataByDate] = useState({});  // Map: effective_date -> matrixData
+  const [matrixDataByDate, setMatrixDataByDate] = useState<Record<string, QuotaMatrixResponse>>({});
   const [loading, setLoading] = useState(false);
   const [matrixLoading, setMatrixLoading] = useState(false);
   
-  // 筛选器状态
-  const [cat1Options, setCat1Options] = useState([]);
-  const [cat2Options, setCat2Options] = useState([]);
-  const [selectedCat1, setSelectedCat1] = useState(null);
-  const [selectedCat2, setSelectedCat2] = useState(null);
-  const [effectiveDates, setEffectiveDates] = useState([]);  // 所有有效日期列表
+  const [cat1Options, setCat1Options] = useState<CascadeOptionWithLabel[]>([]);
+  const [cat2Options, setCat2Options] = useState<CascadeOptionWithLabel[]>([]);
+  const [selectedCat1, setSelectedCat1] = useState<string | null>(null);
+  const [selectedCat2, setSelectedCat2] = useState<string | null>(null);
+  const [effectiveDates, setEffectiveDates] = useState<string[]>([]);
 
-  // 加载工段类别列表
   const fetchCat1Options = useCallback(async () => {
     try {
       const data = await processCat1API.getProcessCat1List();
-      const options = data.map((item) => ({
+      const options: CascadeOptionWithLabel[] = data.map((item: any) => ({
         value: item.cat1_code,
         label: `${item.name} (${item.cat1_code})`
       }));
@@ -35,20 +49,18 @@ const QuotaManagement = () => {
     }
   }, []);
 
-  // 加载工序类别列表（根据工段类别动态获取）
-  const fetchCat2Options = useCallback(async (cat1) => {
+  const fetchCat2Options = useCallback(async (cat1: string | null) => {
     try {
-      const params = {};
+      const params: { cat1_code?: string } = {};
       if (cat1) params.cat1_code = cat1;
       
       const data = await quotaAPI.getCat2Options(params);
-      setCat2Options(data);
+      setCat2Options(data as CascadeOptionWithLabel[]);
     } catch (error) {
       message.error('获取工序类别列表失败');
     }
   }, []);
 
-  // 加载过滤器组合列表
   const fetchFilterCombinations = useCallback(async () => {
     try {
       setLoading(true);
@@ -56,7 +68,6 @@ const QuotaManagement = () => {
       setFilterCombinations(data);
       
       if (data.length > 0) {
-        // 初始化为第一个组合
         setCurrentCombinationIndex(0);
         applyCombination(data[0]);
       }
@@ -67,10 +78,9 @@ const QuotaManagement = () => {
     }
   }, []);
 
-  // 根据工段类别获取所有生效日期
-  const fetchEffectiveDates = useCallback(async (cat1, cat2) => {
+  const fetchEffectiveDates = useCallback(async (cat1: string | null, cat2: string | null) => {
     try {
-      const params = {};
+      const params: { cat1_code?: string; cat2_code?: string } = {};
       if (cat1) params.cat1_code = cat1;
       if (cat2) params.cat2_code = cat2;
       
@@ -83,26 +93,21 @@ const QuotaManagement = () => {
     }
   }, []);
 
-  // 应用过滤器组合
-  const applyCombination = async (combination) => {
+  const applyCombination = async (combination: QuotaFilterCombination) => {
     setSelectedCat1(combination.cat1_code);
     setSelectedCat2(combination.cat2_code);
     
-    // 更新工序类别选项
     fetchCat2Options(combination.cat1_code);
     
-    // 获取所有生效日期
     const dates = await fetchEffectiveDates(combination.cat1_code, combination.cat2_code);
     
-    // 加载所有生效日期对应的矩阵数据
     loadAllMatrixData(combination.cat1_code, combination.cat2_code, dates);
   };
 
-  // 加载所有生效日期对应的矩阵数据
-  const loadAllMatrixData = async (cat1, cat2, dates) => {
+  const loadAllMatrixData = async (cat1: string, cat2: string, dates: string[]) => {
     try {
       setMatrixLoading(true);
-      const matrixDataMap = {};
+      const matrixDataMap: Record<string, QuotaMatrixResponse> = {};
       
       for (const date of dates) {
         try {
@@ -113,8 +118,7 @@ const QuotaManagement = () => {
           });
           matrixDataMap[date] = data;
         } catch (error) {
-          if (error.response && error.response.status === 404) {
-            // 某个日期没有数据，跳过
+          if ((error as any).response && (error as any).response.status === 404) {
             console.warn(`No data for date: ${date}`);
           } else {
             message.error(`获取日期 ${date} 的定额矩阵数据失败`);
@@ -130,19 +134,15 @@ const QuotaManagement = () => {
     }
   };
 
-  // 根据当前选择加载数据
   const loadDataByCurrentSelection = async () => {
     if (!selectedCat1 || !selectedCat2) {
       return;
     }
     
-    // 获取所有生效日期
     const dates = await fetchEffectiveDates(selectedCat1, selectedCat2);
     
-    // 加载所有矩阵数据
     await loadAllMatrixData(selectedCat1, selectedCat2, dates);
     
-    // 更新当前组合索引
     const index = filterCombinations.findIndex(
       c => c.cat1_code === selectedCat1 && 
            c.cat2_code === selectedCat2
@@ -152,20 +152,17 @@ const QuotaManagement = () => {
     }
   };
 
-  // 初始化加载
   useEffect(() => {
     fetchCat1Options();
     fetchFilterCombinations();
   }, [fetchCat1Options, fetchFilterCombinations]);
 
-  // 工段类别变化时，重新获取工序类别选项
   useEffect(() => {
     if (selectedCat1) {
       fetchCat2Options(selectedCat1);
     }
   }, [selectedCat1, fetchCat2Options]);
 
-  // 监听筛选器变化
   useEffect(() => {
     if (selectedCat1 && selectedCat2) {
       loadDataByCurrentSelection();
@@ -175,15 +172,13 @@ const QuotaManagement = () => {
     }
   }, [selectedCat1, selectedCat2]);
 
-  // 工段类别变化时，清空工序类别选择和数据
-  const handleCat1Change = (value) => {
+  const handleCat1Change = (value: string | null) => {
     setSelectedCat1(value);
     setSelectedCat2(null);
     setMatrixDataByDate({});
     setEffectiveDates([]);
   };
 
-  // "下一个"按钮点击
   const handleNext = () => {
     if (filterCombinations.length === 0) return;
     
@@ -192,24 +187,22 @@ const QuotaManagement = () => {
     applyCombination(filterCombinations[nextIndex]);
   };
 
-  // "上一个"按钮点击
   const handlePrev = () => {
     if (filterCombinations.length === 0) return;
     
     const prevIndex = currentCombinationIndex === 0 
-      ? filterCombinations.length - 1  // 循环到最后一个
+      ? filterCombinations.length - 1 
       : currentCombinationIndex - 1;
     setCurrentCombinationIndex(prevIndex);
     applyCombination(filterCombinations[prevIndex]);
   };
 
-  // 构建表格列定义
-  const getTableColumns = (matrixData) => {
+  const getTableColumns = (matrixData: QuotaMatrixResponse) => {
     if (!matrixData || !matrixData.columns || matrixData.columns.length === 0) {
       return [];
     }
 
-    const columns = [
+    const columns: any[] = [
       {
         title: '型号',
         dataIndex: 'model_display',
@@ -219,7 +212,7 @@ const QuotaManagement = () => {
         onCell: () => ({
           style: { backgroundColor: '#FFC0CB', fontWeight: 'bold' }
         }),
-        render: (text, record) => (
+        render: (_: unknown, record: MatrixDataRow) => (
           <span>
             {record.model_name}
             <span style={{ color: '#5DADE2' }}> ({record.model_code})</span>
@@ -228,8 +221,7 @@ const QuotaManagement = () => {
       }
     ];
 
-    // 添加工序列 - 列索引背景色为淡黄色
-    matrixData.columns.forEach((col) => {
+    matrixData.columns.forEach((col: QuotaMatrixColumn & { seq?: number }) => {
       columns.push({
         title: (
           <div style={{ 
@@ -250,18 +242,16 @@ const QuotaManagement = () => {
         width: 120,
         align: 'right',
         onCell: () => ({
-          style: { backgroundColor: '#FFFFFF', textAlign: 'right' }  // 无色/白色背景
+          style: { backgroundColor: '#FFFFFF', textAlign: 'right' }
         }),
-        render: (priceInfo) => {
+        render: (priceInfo: PriceInfo | undefined | null) => {
           if (priceInfo === undefined || priceInfo === null) {
             return '-';
           }
-          const price = priceInfo.price;
-          const quotaId = priceInfo.id;
           return (
             <span>
-              <span>¥{price.toFixed(2)}</span>
-              <span style={{ color: '#5DADE2', marginLeft: '4px' }}>({quotaId})</span>
+              <span>¥{priceInfo.price.toFixed(2)}</span>
+              <span style={{ color: '#5DADE2', marginLeft: '4px' }}>({priceInfo.id})</span>
             </span>
           );
         }
@@ -271,22 +261,20 @@ const QuotaManagement = () => {
     return columns;
   };
 
-  // 构建表格数据
-  const getTableData = (matrixData) => {
+  const getTableData = (matrixData: QuotaMatrixResponse): MatrixDataRow[] => {
     if (!matrixData || !matrixData.rows || matrixData.rows.length === 0) {
       return [];
     }
 
-    return matrixData.rows.map((row) => {
-      const rowData = {
+    return matrixData.rows.map((row: { model_code: string; model_name: string; prices: Record<string, PriceInfo> }) => {
+      const rowData: MatrixDataRow = {
         key: row.model_code,
         model_code: row.model_code,
         model_name: row.model_name,
         model_display: `${row.model_name} (${row.model_code})`
       };
 
-      // 添加每个工序的价格
-      matrixData.columns.forEach((col) => {
+      matrixData.columns.forEach((col: QuotaMatrixColumn) => {
         rowData[`price_${col.process_code}`] = row.prices[col.process_code];
       });
 
@@ -294,15 +282,13 @@ const QuotaManagement = () => {
     });
   };
 
-  // 获取当前组合信息显示
   const getCurrentCombinationDisplay = () => {
     if (Object.keys(matrixDataByDate).length === 0) return '';
     const firstMatrixData = Object.values(matrixDataByDate)[0];
     return `${firstMatrixData.cat1.name} (${firstMatrixData.cat1.code}) / ${firstMatrixData.cat2.name} (${firstMatrixData.cat2.code})`;
   };
 
-  // 渲染单个表格
-  const renderMatrixTable = (effectiveDate, matrixData) => {
+  const renderMatrixTable = (effectiveDate: string, matrixData: QuotaMatrixResponse) => {
     const columns = getTableColumns(matrixData);
     const data = getTableData(matrixData);
 
@@ -327,7 +313,6 @@ const QuotaManagement = () => {
     <div style={{ padding: 24 }}>
       <Title level={2}>定额管理</Title>
       
-      {/* 按钮区域 */}
       <Space style={{ marginBottom: 16 }}>
         <Button 
           icon={<ImportOutlined />} 
@@ -353,7 +338,6 @@ const QuotaManagement = () => {
         </Button>
       </Space>
 
-      {/* 过滤器区域 */}
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
           placeholder="工段类别"
@@ -374,27 +358,24 @@ const QuotaManagement = () => {
         />
       </Space>
 
-      {/* 当前组合信息 */}
       {Object.keys(matrixDataByDate).length > 0 && (
         <div style={{ marginBottom: 16 }}>
           <Text type="secondary">
-            {getCurrentCombinationDisplay()} - 共有{Object.keys(matrixDataByDate).length}个生效日期: {effectiveDates.sort((a, b) => new Date(b) - new Date(a)).join(', ')}
+            {getCurrentCombinationDisplay()} - 共有{Object.keys(matrixDataByDate).length}个生效日期: {effectiveDates.sort((a, b) => new Date(b).getTime() - new Date(a).getTime()).join(', ')}
           </Text>
         </div>
       )}
 
-      {/* 加载状态 */}
       {matrixLoading && (
         <div style={{ textAlign: 'center', padding: 40 }}>
           <Spin size="large" tip="加载中..." />
         </div>
       )}
 
-      {/* 矩阵表格 - 多表格显示 */}
       {!matrixLoading && Object.keys(matrixDataByDate).length > 0 && (
         <div>
           {effectiveDates
-            .sort((a, b) => new Date(b) - new Date(a))
+            .sort((a, b) => new Date(b).getTime() - new Date(a).getTime())
             .map(date => {
               const matrixData = matrixDataByDate[date];
               if (matrixData) {
@@ -405,14 +386,12 @@ const QuotaManagement = () => {
         </div>
       )}
 
-      {/* 无数据状态 */}
       {!matrixLoading && Object.keys(matrixDataByDate).length === 0 && selectedCat1 && selectedCat2 && (
         <div style={{ textAlign: 'center', padding: 40, color: '#999' }}>
           <Text type="secondary">暂无定额数据，请选择有效的过滤器组合</Text>
         </div>
       )}
 
-      {/* 初始加载状态 */}
       {loading && (
         <div style={{ textAlign: 'center', padding: 40 }}>
           <Spin size="large" tip="加载中..." />

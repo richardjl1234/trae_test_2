@@ -2,23 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { Table, Button, Modal, Form, Input, message, Typography, Space } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { workerAPI } from '../services/api';
+import { Worker, WorkerFormValues } from '../types';
 
 const { Title } = Typography;
 
-const WorkerManagement = () => {
-  const [workers, setWorkers] = useState([]);
+const WorkerManagement: React.FC = () => {
+  const [workers, setWorkers] = useState<Worker[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [currentWorker, setCurrentWorker] = useState(null);
-  const [form] = Form.useForm();
+  const [currentWorker, setCurrentWorker] = useState<Worker | null>(null);
+  const [form] = Form.useForm<WorkerFormValues>();
 
-  // 获取工人列表
   const fetchWorkers = async () => {
     try {
       setLoading(true);
       const data = await workerAPI.getWorkers();
-      setWorkers(data);
+      setWorkers(Array.isArray(data) ? data : (data as any).items || []);
     } catch (error) {
       message.error('获取工人列表失败');
     } finally {
@@ -30,7 +30,6 @@ const WorkerManagement = () => {
     fetchWorkers();
   }, []);
 
-  // 显示添加工人模态框
   const showAddModal = () => {
     setIsEditMode(false);
     setCurrentWorker(null);
@@ -38,8 +37,7 @@ const WorkerManagement = () => {
     setIsModalVisible(true);
   };
 
-  // 显示编辑工人模态框
-  const showEditModal = (worker) => {
+  const showEditModal = (worker: Worker) => {
     setIsEditMode(true);
     setCurrentWorker(worker);
     form.setFieldsValue({
@@ -49,20 +47,16 @@ const WorkerManagement = () => {
     setIsModalVisible(true);
   };
 
-  // 关闭模态框
   const handleCancel = () => {
     setIsModalVisible(false);
   };
 
-  // 提交表单
-  const handleSubmit = async (values) => {
+  const handleSubmit = async (values: WorkerFormValues) => {
     try {
-      if (isEditMode) {
-        // 编辑工人
+      if (isEditMode && currentWorker) {
         await workerAPI.updateWorker(currentWorker.worker_code, values);
         message.success('工人更新成功');
       } else {
-        // 添加工人
         await workerAPI.createWorker(values);
         message.success('工人添加成功');
       }
@@ -73,8 +67,7 @@ const WorkerManagement = () => {
     }
   };
 
-  // 删除工人
-  const handleDelete = async (workerCode) => {
+  const handleDelete = async (workerCode: string) => {
     Modal.confirm({
       title: '确认删除工人',
       content: (
@@ -103,7 +96,6 @@ const WorkerManagement = () => {
     });
   };
 
-  // 表格列配置
   const columns = [
     {
       title: '工号',
@@ -119,12 +111,12 @@ const WorkerManagement = () => {
       title: '创建时间',
       dataIndex: 'created_at',
       key: 'created_at',
-      render: (date) => new Date(date).toLocaleString(),
+      render: (date: string) => new Date(date).toLocaleString(),
     },
     {
       title: '操作',
       key: 'action',
-      render: (_, record) => (
+      render: (_: unknown, record: Worker) => (
         <Space size="middle">
           <Button type="primary" icon={<EditOutlined />} onClick={() => showEditModal(record)} size="small">
             编辑
@@ -151,7 +143,6 @@ const WorkerManagement = () => {
         pagination={{ pageSize: 10 }}
       />
 
-      {/* 添加/编辑工人模态框 */}
       <Modal
         title={isEditMode ? '编辑工人' : '添加工人'}
         open={isModalVisible}

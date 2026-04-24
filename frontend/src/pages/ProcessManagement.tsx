@@ -1,24 +1,24 @@
 import React, { useState, useEffect } from 'react';
-import { Table, Button, Modal, Form, Input, Select, message, Typography, Space } from 'antd';
+import { Table, Button, Modal, Form, Input, message, Typography, Space } from 'antd';
 import { PlusOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons';
 import { processAPI } from '../services/api';
+import { Process, ProcessFormValues } from '../types';
 
 const { Title } = Typography;
 
-const ProcessManagement = () => {
-  const [processes, setProcesses] = useState([]);
+const ProcessManagement: React.FC = () => {
+  const [processes, setProcesses] = useState<Process[]>([]);
   const [loading, setLoading] = useState(false);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [isEditMode, setIsEditMode] = useState(false);
-  const [currentProcess, setCurrentProcess] = useState(null);
-  const [form] = Form.useForm();
+  const [currentProcess, setCurrentProcess] = useState<Process | null>(null);
+  const [form] = Form.useForm<ProcessFormValues>();
 
-  // 获取工序列表
   const fetchProcesses = async () => {
     try {
       setLoading(true);
       const data = await processAPI.getProcesses();
-      setProcesses(data);
+      setProcesses(Array.isArray(data) ? data : (data as any).items || []);
     } catch (error) {
       message.error('获取工序列表失败');
     } finally {
@@ -30,7 +30,6 @@ const ProcessManagement = () => {
     fetchProcesses();
   }, []);
 
-  // 显示添加工序模态框
   const showAddModal = () => {
     setIsEditMode(false);
     setCurrentProcess(null);
@@ -38,8 +37,7 @@ const ProcessManagement = () => {
     setIsModalVisible(true);
   };
 
-  // 显示编辑工序模态框
-  const showEditModal = (process) => {
+  const showEditModal = (process: Process) => {
     setIsEditMode(true);
     setCurrentProcess(process);
     form.setFieldsValue({
@@ -50,20 +48,16 @@ const ProcessManagement = () => {
     setIsModalVisible(true);
   };
 
-  // 关闭模态框
   const handleCancel = () => {
     setIsModalVisible(false);
   };
 
-  // 提交表单
-  const handleSubmit = async (values) => {
+  const handleSubmit = async (values: ProcessFormValues) => {
     try {
-      if (isEditMode) {
-        // 编辑工序
+      if (isEditMode && currentProcess) {
         await processAPI.updateProcess(currentProcess.process_code, values);
         message.success('工序更新成功');
       } else {
-        // 添加工序
         await processAPI.createProcess(values);
         message.success('工序添加成功');
       }
@@ -74,8 +68,7 @@ const ProcessManagement = () => {
     }
   };
 
-  // 删除工序
-  const handleDelete = async (processCode) => {
+  const handleDelete = async (processCode: string) => {
     Modal.confirm({
       title: '确认删除工序',
       content: (
@@ -105,7 +98,6 @@ const ProcessManagement = () => {
     });
   };
 
-  // 表格列配置
   const columns = [
     {
       title: '工序编码',
@@ -126,12 +118,12 @@ const ProcessManagement = () => {
       title: '创建时间',
       dataIndex: 'created_at',
       key: 'created_at',
-      render: (date) => new Date(date).toLocaleString(),
+      render: (date: string) => new Date(date).toLocaleString(),
     },
     {
       title: '操作',
       key: 'action',
-      render: (_, record) => (
+      render: (_: unknown, record: Process) => (
         <Space size="middle">
           <Button type="primary" icon={<EditOutlined />} onClick={() => showEditModal(record)} size="small">
             编辑
@@ -158,7 +150,6 @@ const ProcessManagement = () => {
         pagination={{ pageSize: 10 }}
       />
 
-      {/* 添加/编辑工序模态框 */}
       <Modal
         title={isEditMode ? '编辑工序' : '添加工序'}
         open={isModalVisible}
