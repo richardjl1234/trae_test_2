@@ -3,29 +3,27 @@ import { Tabs, Card, Select, Input, Table, Button, message, Typography, Row, Col
 import { BarChartOutlined, UserOutlined, AppstoreOutlined, DollarOutlined, DownloadOutlined } from '@ant-design/icons';
 import * as XLSX from 'xlsx';
 import { reportAPI, workerAPI } from '../services/api';
+import { Worker, WorkerSalaryReport, WorkerSalaryDetail, ProcessWorkloadReport, SalarySummaryReport } from '../types';
 
 const { Title } = Typography;
 const { Option } = Select;
-const { TabPane } = Tabs;
 
-const Report = () => {
-  const [workers, setWorkers] = useState([]);
-  const [selectedWorker, setSelectedWorker] = useState(null);
-  const [selectedMonth, setSelectedMonth] = useState(() => {
-    // 默认当前月份，格式：YYYYMM
+const Report: React.FC = () => {
+  const [workers, setWorkers] = useState<Worker[]>([]);
+  const [selectedWorker, setSelectedWorker] = useState<string | null>(null);
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
     const now = new Date();
     return `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}`;
   });
-  const [workerSalaryReport, setWorkerSalaryReport] = useState(null);
-  const [processWorkloadReport, setProcessWorkloadReport] = useState([]);
-  const [salarySummaryReport, setSalarySummaryReport] = useState(null);
+  const [workerSalaryReport, setWorkerSalaryReport] = useState<WorkerSalaryReport | null>(null);
+  const [processWorkloadReport, setProcessWorkloadReport] = useState<ProcessWorkloadReport[]>([]);
+  const [salarySummaryReport, setSalarySummaryReport] = useState<SalarySummaryReport | null>(null);
   const [loading, setLoading] = useState(false);
 
-  // 获取工人列表
   const fetchWorkers = async () => {
     try {
       const data = await workerAPI.getWorkers();
-      setWorkers(data);
+      setWorkers(Array.isArray(data) ? data : (data as any).items || []);
     } catch (error) {
       message.error('获取工人列表失败');
     }
@@ -35,7 +33,6 @@ const Report = () => {
     fetchWorkers();
   }, []);
 
-  // 月份增加
   const handleMonthIncrement = () => {
     const currentMonth = selectedMonth;
     const year = parseInt(currentMonth.slice(0, 4));
@@ -53,7 +50,6 @@ const Report = () => {
     setSelectedMonth(newMonthStr);
   };
 
-  // 月份减少
   const handleMonthDecrement = () => {
     const currentMonth = selectedMonth;
     const year = parseInt(currentMonth.slice(0, 4));
@@ -71,31 +67,25 @@ const Report = () => {
     setSelectedMonth(newMonthStr);
   };
 
-  // 格式化月份显示（从 yyyymm 转换为 yyyy-mm 格式）
-  const formatMonthDisplay = (month) => {
+  const formatMonthDisplay = (month: string) => {
     if (!month || month.length !== 6) return month;
     return `${month.slice(0, 4)}-${month.slice(4, 6)}`;
   };
 
-  // 月份输入变化
-  const handleMonthInputChange = (e) => {
+  const handleMonthInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
-    // 移除所有非数字字符用于验证
     const numericValue = value.replace(/\D/g, '');
-    // 限制为最多6位数字
     if (numericValue.length <= 6) {
       setSelectedMonth(numericValue);
     }
   };
 
-  // 获取工人月度工资报表
   const fetchWorkerSalaryReport = async () => {
     if (!selectedMonth) {
       message.warning('请选择月份');
       return;
     }
 
-    // 如果没有选择工人，但选择了"所有工人"以外的选项，提示选择
     if (!selectedWorker) {
       message.warning('请选择工人');
       return;
@@ -103,7 +93,6 @@ const Report = () => {
 
     try {
       setLoading(true);
-      // 转换月份格式从 YYYYMM 到 YYYY-MM
       const monthFormatted = selectedMonth.length === 6 
         ? `${selectedMonth.slice(0, 4)}-${selectedMonth.slice(4, 6)}`
         : selectedMonth;
@@ -117,7 +106,6 @@ const Report = () => {
     }
   };
 
-  // 获取工序工作量报表
   const fetchProcessWorkloadReport = async () => {
     if (!selectedMonth) {
       message.warning('请选择月份');
@@ -126,7 +114,6 @@ const Report = () => {
     
     try {
       setLoading(true);
-      // 转换月份格式从 YYYYMM 到 YYYY-MM
       const monthFormatted = selectedMonth.length === 6 
         ? `${selectedMonth.slice(0, 4)}-${selectedMonth.slice(4, 6)}`
         : selectedMonth;
@@ -140,7 +127,6 @@ const Report = () => {
     }
   };
 
-  // 获取工资汇总报表
   const fetchSalarySummaryReport = async () => {
     if (!selectedMonth) {
       message.warning('请选择月份');
@@ -149,7 +135,6 @@ const Report = () => {
     
     try {
       setLoading(true);
-      // 转换月份格式从 YYYYMM 到 YYYY-MM
       const monthFormatted = selectedMonth.length === 6 
         ? `${selectedMonth.slice(0, 4)}-${selectedMonth.slice(4, 6)}`
         : selectedMonth;
@@ -163,7 +148,6 @@ const Report = () => {
     }
   };
 
-  // 导出工人工资报表到Excel
   const exportWorkerSalaryReport = () => {
     if (!workerSalaryReport || !workerSalaryReport.details || workerSalaryReport.details.length === 0) {
       message.warning('没有可导出的数据');
@@ -173,15 +157,12 @@ const Report = () => {
     try {
       const workbook = XLSX.utils.book_new();
       
-      // 格式化月份为 YYYY-MM
       const monthFormatted = selectedMonth.length === 6 
         ? `${selectedMonth.slice(0, 4)}-${selectedMonth.slice(4, 6)}`
         : selectedMonth;
       
-      // 如果是所有工人，按工人分组
       if (workerSalaryReport.worker_code === 'all') {
-        // 按工人分组
-        const workerGroups = {};
+        const workerGroups: Record<string, WorkerSalaryDetail[]> = {};
         workerSalaryReport.details.forEach(record => {
           const workerName = record.worker_name;
           if (!workerGroups[workerName]) {
@@ -190,14 +171,11 @@ const Report = () => {
           workerGroups[workerName].push(record);
         });
         
-        // 为每个工人创建一个sheet
         Object.keys(workerGroups).forEach(workerName => {
           const records = workerGroups[workerName];
-          // 添加表头
-          const data = [
+          const data: (string | number | null)[][] = [
             ['职工姓名', '定额编号', '型号', '工序类别', '工序名', '数量', '单价', '金额', '记录日期']
           ];
-          // 添加数据行
           records.forEach(record => {
             data.push([
               record.worker_name,
@@ -211,27 +189,22 @@ const Report = () => {
               record.record_date
             ]);
           });
-          // 添加汇总行
-          const totalAmount = records.reduce((sum, r) => sum + r.amount, 0);
+          const totalAmount = records.reduce((sum: number, r: WorkerSalaryDetail) => sum + r.amount, 0);
           data.push(['合计', '', '', '', '', '', '', totalAmount, '']);
           
           const worksheet = XLSX.utils.aoa_to_sheet(data);
           XLSX.utils.book_append_sheet(workbook, worksheet, workerName);
         });
         
-        // 文件名：月份_所有工人_工资.xlsx
         const fileName = `${monthFormatted}_所有工人_工资.xlsx`;
         XLSX.writeFile(workbook, fileName);
       } else {
-        // 单个工人
         const workerName = workerSalaryReport.worker_name;
         const workerCode = workerSalaryReport.worker_code;
         
-        // 添加表头
-        const data = [
+        const data: (string | number | null)[][] = [
           ['职工姓名', '定额编号', '型号', '工序类别', '工序名', '数量', '单价', '金额', '记录日期']
         ];
-        // 添加数据行
         workerSalaryReport.details.forEach(record => {
           data.push([
             record.worker_name,
@@ -245,14 +218,12 @@ const Report = () => {
             record.record_date
           ]);
         });
-        // 添加汇总行
-        const totalAmount = workerSalaryReport.details.reduce((sum, r) => sum + r.amount, 0);
+        const totalAmount = workerSalaryReport.details.reduce((sum: number, r: WorkerSalaryDetail) => sum + r.amount, 0);
         data.push(['合计', '', '', '', '', '', '', totalAmount, '']);
         
         const worksheet = XLSX.utils.aoa_to_sheet(data);
         XLSX.utils.book_append_sheet(workbook, worksheet, workerName);
         
-        // 文件名：月份_工人编号_工资.xlsx
         const fileName = `${monthFormatted}_${workerCode}_工资.xlsx`;
         XLSX.writeFile(workbook, fileName);
       }
@@ -264,7 +235,6 @@ const Report = () => {
     }
   };
 
-  // 工人月度工资报表列配置
   const workerSalaryColumns = [
     {
       title: '职工姓名',
@@ -300,13 +270,13 @@ const Report = () => {
       title: '单价',
       dataIndex: 'unit_price',
       key: 'unit_price',
-      render: (price) => `¥${price?.toFixed(2)}`
+      render: (price: number) => `¥${price?.toFixed(2)}`
     },
     {
       title: '金额',
       dataIndex: 'amount',
       key: 'amount',
-      render: (amount) => `¥${amount?.toFixed(2)}`
+      render: (amount: number) => `¥${amount?.toFixed(2)}`
     },
     {
       title: '记录日期',
@@ -315,7 +285,6 @@ const Report = () => {
     },
   ];
 
-  // 工序工作量报表列配置
   const processWorkloadColumns = [
     {
       title: '工序编码',
@@ -341,11 +310,10 @@ const Report = () => {
       title: '总金额',
       dataIndex: 'total_amount',
       key: 'total_amount',
-      render: (amount) => `¥${amount}`
+      render: (amount: number) => `¥${amount}`
     },
   ];
 
-  // 工序类别工资汇总列配置
   const categorySummaryColumns = [
     {
       title: '工序类别',
@@ -356,12 +324,11 @@ const Report = () => {
       title: '总金额',
       dataIndex: 'total_amount',
       key: 'total_amount',
-      render: (amount) => `¥${amount}`
+      render: (amount: number) => `¥${amount}`
     },
   ];
 
-  // 处理工人选择变化
-  const handleWorkerChange = (value) => {
+  const handleWorkerChange = (value: string) => {
     setSelectedWorker(value);
   };
 
@@ -369,7 +336,6 @@ const Report = () => {
     <div>
       <Title level={2}>工资统计报表</Title>
       <Tabs defaultActiveKey="worker-salary" type="card">
-        {/* 工人月度工资报表 */}
         <Tabs.TabPane 
           tab={<><UserOutlined /> 工人月度工资报表</>} 
           key="worker-salary"
@@ -382,7 +348,7 @@ const Report = () => {
                   style={{ width: '100%' }}
                   onChange={handleWorkerChange}
                   allowClear
-                  defaultValue={null}
+                  value={selectedWorker}
                 >
                   <Option key="all" value="all">所有工人</Option>
                   {workers.map(worker => (
@@ -466,19 +432,17 @@ const Report = () => {
                 </Card>
                 <Table
                   columns={workerSalaryColumns}
-                  dataSource={workerSalaryReport.details.sort((a, b) => {
-                    // 先按工人ID排序，再按日期排序
+                  dataSource={workerSalaryReport.details.slice().sort((a: WorkerSalaryDetail, b: WorkerSalaryDetail) => {
                     const workerCodeA = a.worker_code || a.worker_name || '';
                     const workerCodeB = b.worker_code || b.worker_name || '';
                     if (workerCodeA !== workerCodeB) {
                       return workerCodeA.localeCompare(workerCodeB);
                     }
-                    // 相同工人按日期排序
-                    const dateA = a.record_date ? new Date(a.record_date) : new Date(0);
-                    const dateB = b.record_date ? new Date(b.record_date) : new Date(0);
+                    const dateA = a.record_date ? new Date(a.record_date).getTime() : 0;
+                    const dateB = b.record_date ? new Date(b.record_date).getTime() : 0;
                     return dateA - dateB;
                   })}
-                  rowKey={(record) => `${record.quota_id}-${record.record_date}-${record.worker_name}`}
+                  rowKey={(record: WorkerSalaryDetail) => `${record.quota_id}-${record.record_date}-${record.worker_name}`}
                   pagination={{ pageSize: 20 }}
                 />
               </>
@@ -486,7 +450,6 @@ const Report = () => {
           </Card>
         </Tabs.TabPane>
         
-        {/* 工序工作量报表 - 已禁用 */}
         <Tabs.TabPane 
           disabled
           tab={<><AppstoreOutlined /> 工序工作量报表</>} 
@@ -545,7 +508,6 @@ const Report = () => {
           </Card>
         </Tabs.TabPane>
         
-        {/* 工资汇总报表 - 已禁用 */}
         <Tabs.TabPane 
           disabled
           tab={<><DollarOutlined /> 工资汇总报表</>} 
