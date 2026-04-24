@@ -7,7 +7,6 @@ import {
   Input, 
   message, 
   Space, 
-  Popconfirm,
   Card,
   Typography 
 } from 'antd';
@@ -17,17 +16,17 @@ import {
   DeleteOutlined 
 } from '@ant-design/icons';
 import { motorModelAPI } from '../services/api';
+import { MotorModel, MotorModelFormValues } from '../types';
 
 const { Title } = Typography;
 
-const MotorModelManagement = () => {
-  const [data, setData] = useState([]);
+const MotorModelManagement: React.FC = () => {
+  const [data, setData] = useState<MotorModel[]>([]);
   const [loading, setLoading] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
-  const [editingRecord, setEditingRecord] = useState(null);
-  const [form] = Form.useForm();
+  const [editingRecord, setEditingRecord] = useState<MotorModel | null>(null);
+  const [form] = Form.useForm<MotorModelFormValues>();
 
-  // 获取数据
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -44,8 +43,7 @@ const MotorModelManagement = () => {
     fetchData();
   }, []);
 
-  // 处理表单提交
-  const handleSubmit = async (values) => {
+  const handleSubmit = async (values: MotorModelFormValues) => {
     try {
       if (editingRecord) {
         await motorModelAPI.updateMotorModel(editingRecord.model_code, values);
@@ -59,12 +57,11 @@ const MotorModelManagement = () => {
       setEditingRecord(null);
       fetchData();
     } catch (error) {
-      message.error(error.response?.data?.detail || '操作失败');
+      message.error((error as any).response?.data?.detail || '操作失败');
     }
   };
 
-  // 编辑记录
-  const handleEdit = (record) => {
+  const handleEdit = (record: MotorModel) => {
     setEditingRecord(record);
     form.setFieldsValue({
       model_code: record.model_code,
@@ -74,8 +71,7 @@ const MotorModelManagement = () => {
     setModalVisible(true);
   };
 
-  // 删除记录
-  const handleDelete = async (modelCode) => {
+  const handleDelete = async (modelCode: string) => {
     Modal.confirm({
       title: '确认删除电机型号',
       content: (
@@ -105,14 +101,12 @@ const MotorModelManagement = () => {
     });
   };
 
-  // 打开新建模态框
   const showModal = () => {
     setEditingRecord(null);
     form.resetFields();
     setModalVisible(true);
   };
 
-  // 关闭模态框
   const handleCancel = () => {
     setModalVisible(false);
     setEditingRecord(null);
@@ -143,13 +137,13 @@ const MotorModelManagement = () => {
       dataIndex: 'created_at',
       key: 'created_at',
       width: 180,
-      render: (text) => new Date(text).toLocaleString(),
+      render: (text: string) => new Date(text).toLocaleString(),
     },
     {
       title: '操作',
       key: 'action',
       width: 150,
-      render: (_, record) => (
+      render: (_: unknown, record: MotorModel) => (
         <Space size="middle">
           <Button 
             type="link" 
@@ -190,7 +184,7 @@ const MotorModelManagement = () => {
             pageSize: 10,
             showSizeChanger: true,
             showQuickJumper: true,
-            showTotal: (total) => `共 ${total} 条记录`,
+            showTotal: (total: number) => `共 ${total} 条记录`,
           }}
         />
       </Card>
